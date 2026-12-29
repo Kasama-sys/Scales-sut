@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Login · Scale Monitor</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="login-wrap">
+    <form class="card" id="loginForm">
+      <h1>Scale Monitor</h1>
+      <p>Admin sign in. Patients open their scale by scanning its QR code.</p>
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" autocomplete="username" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn-block" type="submit" id="loginBtn">Sign in</button>
+      <div class="error" id="error"></div>
+    </form>
+  </div>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    const form = document.getElementById("loginForm");
+    const err = document.getElementById("error");
+    const btn = document.getElementById("loginBtn");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      err.textContent = "";
+      btn.disabled = true;
+      try {
+        await api("POST", "/api/login", {
+          username: document.getElementById("username").value.trim(),
+          password: document.getElementById("password").value,
+        });
+        location.href = "/admin";
+      } catch (ex) {
+        err.textContent = ex.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

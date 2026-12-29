@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scale Monitor</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Scale Monitor</h1>
+    <div class="right"><span class="badge" id="liveBadge">Connecting</span></div>
+  </header>
+
+  <main class="container narrow">
+    <!-- result banner: shown when the scale finished a session -->
+    <div class="result-banner" id="resultBanner">
+      <div class="status" id="resultStatus"></div>
+      <div id="resultText"></div>
+    </div>
+
+    <div class="card">
+      <div class="mon-head">
+        <h2 id="devName">--</h2>
+        <span class="badge offline" id="onlineBadge">Offline</span>
+      </div>
+      <div class="offline-note" id="offlineNote">The scale is not sending data. Press its button to wake it up.</div>
+
+      <div class="center" id="stateBadge"></div>
+
+      <div class="big-weight">
+        <div class="label">Dispensed (start − current)</div>
+        <div><span class="value" id="value">--</span> <span class="unit">g</span></div>
+      </div>
+
+
+      <div class="stats">
+        <div class="stat"><div class="k">Tag</div><div class="v" id="tag">--</div></div>
+        <div class="stat"><div class="k">Start weight</div><div class="v" id="start">--</div></div>
+        <div class="stat"><div class="k">Current weight</div><div class="v" id="current">--</div></div>
+      </div>
+    </div>
+
+    <div class="section-title">Last 5 minutes</div>
+    <div class="card"><div class="chart-box"><canvas id="chart"></canvas></div></div>
+
+    <div class="section-title">Finished sessions</div>
+    <div class="card table-wrap">
+      <table class="results">
+        <thead>
+          <tr><th>Time</th><th class="num">Start weight</th><th class="num">Final weight</th>
+              <th class="num">Dispensed</th><th class="num">Duration</th></tr>
+        </thead>
+        <tbody id="results"></tbody>
+      </table>
+    </div>
+    <div class="error" id="pageError"></div>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/monitor.js"></script>
+</body>
+</html>
