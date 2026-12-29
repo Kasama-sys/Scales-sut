@@ -1,0 +1,72 @@
+# ระบบบนเซิร์ฟเวอร์จริง (119.59.99.155): Redis + เว็บแอป + Node-RED
+# PostgreSQL ใช้ตัวกลางที่มีอยู่แล้วบนเซิร์ฟเวอร์ (119.59.99.155:8084, ฐานข้อมูล iot_scale)
+# วิธีติดตั้ง: deploy/README_SERVER.md
+#
+#   เปิด:   docker compose up -d --build
+#   ดู log: docker compose logs -f web      (หรือ nodered)
+#   ปิด:    docker compose down              (ข้อมูลอยู่ใน volume และ PostgreSQL กลาง ไม่หาย)
+#
+# ความปลอดภัย:
+#   - เปิดสู่อินเทอร์เน็ตแค่เว็บ (WEB_PORT, ค่าเริ่ม 8095)
+#   - Redis ไม่เปิดพอร์ตออกนอก container เลย
+#   - Node-RED editor (1880) เปิดเฉพาะ 127.0.0.1 ของเซิร์ฟเวอร์
+#     เข้าจากคอมด้วย SSH tunnel:  ssh -L 1880:localhost:1880 root@119.59.99.155
+
+# ตั้งชื่อโปรเจกต์ไว้ตายตัว: เซิร์ฟเวอร์นี้มี container ของคนอื่นอยู่ด้วย
+# ชื่อ volume/network จะขึ้นต้นด้วย iot-scale_ ไม่ชนกับโปรเจกต์อื่น
+name: iot-scale
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: scale-redis
+    command: ["redis-server", "--save", "60", "1"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  web:
+    build: ../webapp
+    container_name: scale-web
+    env_file:
+      - ../webapp/.env             # MQTT, admin, SECRET_KEY
+    environment:
+      PG_HOST: ${PG_HOST:-119.59.99.155}
+      PG_PORT: ${PG_PORT:-8084}
+      PG_USER: ${PG_USER:-postgres}
+      PG_PASSWORD: ${PG_PASSWORD:?ตั้ง PG_PASSWORD ใน deploy/.env}
+      PG_DATABASE: ${PG_DATABASE:-iot_scale}
+      APP_PORT: "8000"
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://scales.electsut.com}
+      DB_PATH: /data/app.db
+      TZ: Asia/Bangkok
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "${WEB_PORT:-8095}:8000"
+    volumes:
+      - webdata:/data
+    restart: unless-stopped
+
+  nodered:
+    image: nodered/node-red:latest
+    container_name: scale-nodered
+    environment:
+      TZ: Asia/Bangkok
+    ports:
+      - "127.0.0.1:1880:1880"      # editor ผ่าน SSH tunnel เท่านั้น
+    volumes:
+      - nodereddata:/data          # flow, credentials และโมดูล ioredis/pg ที่ Node-RED ติดตั้งให้
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  redisdata:
+  webdata:
+  nodereddata:

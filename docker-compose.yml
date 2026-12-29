@@ -1,0 +1,98 @@
+# Redis + PostgreSQL + เว็บแอป บน Docker Desktop (เครื่องนี้)
+#
+#   เปิด:   docker compose up -d --build      (ครั้งแรก / หลังแก้โค้ดเว็บหรือ build หน้าเว็บใหม่)
+#           docker compose up -d              (ครั้งต่อไป)
+#   ดู log: docker compose logs -f web
+#   ปิด:    docker compose down               (ข้อมูลยังอยู่ใน volume: pgdata, redisdata, webdata)
+#   ล้าง:   docker compose down -v            (ลบข้อมูลทั้งหมด รวม PostgreSQL และบัญชี admin/QR!)
+#
+# พอร์ตบนเครื่อง ตั้งใน .env ข้างไฟล์นี้ (ค่าเริ่ม: Redis 6380, PostgreSQL 5434, เว็บ 8000)
+# ตั้งไม่ให้ชนกับ Redis/PostgreSQL ที่รันด้วย conda (6379, 5432, 5433)
+# Node-RED ยังรันบนเครื่องเหมือนเดิม: ตั้งตัวแปรของแท็บเป็น REDIS_URL=redis://127.0.0.1:6380, PG_PORT=5434
+# รายละเอียด: DOCKER.md
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: scale-redis
+    command: ["redis-server", "--save", "60", "1"]
+    ports:
+      - "${REDIS_PORT:-6380}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: scale-postgres
+    environment:
+      POSTGRES_USER: ${PG_USER:-scale}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-scale}
+      POSTGRES_DB: ${PG_DATABASE:-scale}
+      TZ: Asia/Bangkok
+      PGTZ: Asia/Bangkok
+    ports:
+      - "${PG_PORT:-5434}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-scale} -d ${PG_DATABASE:-scale}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    build: ./webapp
+    container_name: scale-web
+    env_file:
+      - ./webapp/.env            # MQTT, admin, SECRET_KEY ... (ค่าเดียวกับตอนรัน run.py เอง)
+    environment:                 # ค่าเหล่านี้ทับค่าใน webapp/.env
+      PG_HOST: postgres          # ชื่อ service ใน compose (ไม่ใช่ 127.0.0.1)
+      PG_PORT: "5432"
+      PG_USER: ${PG_USER:-scale}
+      PG_PASSWORD: ${PG_PASSWORD:-scale}
+      PG_DATABASE: ${PG_DATABASE:-scale}
+      APP_PORT: "8000"
+      # ที่อยู่ที่ใส่ใน QR: ต้องเป็น IP ของเครื่องนี้ในวง Wi-Fi (ใน container หา IP เองไม่ได้)
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
+      DB_PATH: /data/app.db      # SQLite (admin + QR) อยู่ใน volume webdata ไม่หายตอนลบ container/สร้าง image ใหม่
+      TZ: Asia/Bangkok
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    volumes:
+      - webdata:/data            # โค้ดและหน้าเว็บ (frontend/dist) อยู่ใน image แล้ว
+                                 # แก้โค้ด/หน้าเว็บ -> docker compose up -d --build web
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # เปิดเว็บให้เข้าจากอินเทอร์เน็ต ผ่าน ngrok (เปิดเฉพาะเมื่อสั่ง --profile online ดู DOCKER.md)
+  #   docker compose --profile online up -d
+  # ใช้ dev domain ฟรีของบัญชี ngrok (เช่น xxx.ngrok-free.dev) ซึ่งไม่เปลี่ยน QR จึงใช้ได้ตลอด
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: scale-ngrok
+    profiles: ["online"]
+    command: ["http", "web:8000"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}   # ใส่ใน .env (ว่าง = ngrok จะเปิดไม่ได้)
+    ports:
+      - "4040:4040"             # หน้าดูสถานะ ngrok: http://localhost:4040
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  webdata:

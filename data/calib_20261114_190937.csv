@@ -1,0 +1,3 @@
+timestamp,target_g,actual_g,round,raw_mean,raw_std,raw_min,raw_max,n_samples,stable
+2026-11-14T19:09:37,0,0.0,1,-45922.55,36.61,-46008,-45854,20,1
+2026-11-14T19:09:54,0,0.0,2,-45515.75,46.72,-45600,-45447,20,1

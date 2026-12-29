@@ -1,0 +1,120 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="screen-flow" name="Screen flow">
+    <mxGraphModel dx="1000" dy="1300" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="900" pageHeight="1350" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="start" value="เปิดเครื่อง" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="310" y="20" width="160" height="50" as="geometry" />
+        </mxCell>
+
+        <mxCell id="p1" value="&lt;b&gt;หน้า 1: ตั้งค่า&lt;/b&gt;&lt;br&gt;กรอกน้ำหนักของสิ่งของ (input) ด้วยแป้นตัวเลข&lt;br&gt;&lt;font color=&quot;#7030a0&quot;&gt;ปุ่ม Tare (ตั้งศูนย์ หักน้ำหนักตะขอ/ถุงเปล่า)&lt;/font&gt;&lt;br&gt;ปุ่ม Start" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="230" y="110" width="320" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="b1" value="กดปุ่ม Start?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="300" y="250" width="180" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="p2" value="&lt;b&gt;หน้า 2: กำลังทำงาน&lt;/b&gt;&lt;br&gt;load cell เริ่มทำงาน&lt;br&gt;แสดง: ค่า input จากผู้ใช้, ค่าที่วัดได้จาก load cell&lt;br&gt;&lt;font color=&quot;#7030a0&quot;&gt;แถบความคืบหน้า (%) + เวลาที่ผ่านไป&lt;/font&gt;&lt;br&gt;ปุ่มหยุดทำงาน &lt;font color=&quot;#7030a0&quot;&gt;(ถามยืนยันก่อนหยุด)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="230" y="390" width="320" height="110" as="geometry" />
+        </mxCell>
+
+        <mxCell id="d2" value="กดหยุด (ยืนยันแล้ว)&lt;br&gt;หรือ&lt;br&gt;ค่า load cell ≈ 0 g&lt;br&gt;&lt;font color=&quot;#7030a0&quot;&gt;(ต่ำกว่า 20 g ค้าง 3 วินาที)&lt;/font&gt;" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="260" y="540" width="260" height="160" as="geometry" />
+        </mxCell>
+
+        <mxCell id="p3" value="&lt;b&gt;หน้า 3: ชั่งน้ำหนักเก็บค่า output&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#7030a0&quot;&gt;ปุ่ม Tare&lt;br&gt;รอค่านิ่งก่อน แล้วกดปุ่ม &quot;บันทึกค่า&quot;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="250" y="740" width="280" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="d3" value="ส่วนต่าง&lt;br&gt;= output − input" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="290" y="870" width="200" height="110" as="geometry" />
+        </mxCell>
+
+        <mxCell id="r2" value="&lt;b&gt;มีน้ำส่วนเกิน&lt;/b&gt;&lt;br&gt;output &amp;gt; input" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1040" width="180" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="r1" value="&lt;b&gt;ปกติ&lt;/b&gt;&lt;br&gt;input ≈ output" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="300" y="1040" width="180" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="r3" value="&lt;b&gt;ขาดน้ำ&lt;/b&gt;&lt;br&gt;output &amp;lt; input" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="540" y="1040" width="180" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="p4" value="&lt;b&gt;&lt;font color=&quot;#7030a0&quot;&gt;หน้า 4: ผลลัพธ์&lt;/font&gt;&lt;/b&gt;&lt;font color=&quot;#7030a0&quot;&gt;&lt;br&gt;แสดง input, output, ส่วนต่าง (เช่น +150 g)&lt;br&gt;สีตามสถานะ: เขียว / ส้ม / แดง&lt;br&gt;ปุ่ม &quot;เริ่มรอบใหม่&quot;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="230" y="1160" width="320" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="note" value="&lt;b&gt;หมายเหตุ&lt;/b&gt;&lt;br&gt;ตัวหนังสือสีม่วง / กล่องเส้นประ = ส่วนที่เสนอเพิ่ม&lt;br&gt;&lt;br&gt;• ปกติ = ส่วนต่างอยู่ในช่วง ±50 g (ค่ารอยืนยันกับอาจารย์)&lt;br&gt;• ไม่ใช้ 0 g เป๊ะ เพราะค่าแกว่ง จะเด้งไปหน้าถัดไปเอง&lt;br&gt;• มุมจอมีไอคอน WiFi (ใช้ตอนต่อ MQTT)" style="shape=note;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#9673a6;fontSize=12;align=left;spacingLeft=8;dashed=1;size=14;" vertex="1" parent="1">
+          <mxGeometry x="590" y="110" width="280" height="140" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" edge="1" parent="1" source="start" target="p1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" edge="1" parent="1" source="p1" target="b1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="ยังไม่กด" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0;exitY=0.5;entryX=0;entryY=0.5;fontSize=12;" edge="1" parent="1" source="b1" target="p1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="180" y="300" />
+              <mxPoint x="180" y="160" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" value="กดแล้ว" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=12;" edge="1" parent="1" source="b1" target="p2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" edge="1" parent="1" source="p2" target="d2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="ยังไม่ใช่&lt;br&gt;(วัดต่อ)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0;exitY=0.5;entryX=0;entryY=0.5;fontSize=12;" edge="1" parent="1" source="d2" target="p2">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="160" y="620" />
+              <mxPoint x="160" y="445" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" value="ใช่" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=12;" edge="1" parent="1" source="d2" target="p3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" edge="1" parent="1" source="p3" target="d3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="มากกว่า +50 g" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0;exitY=0.5;fontSize=12;" edge="1" parent="1" source="d3" target="r2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="อยู่ในช่วง ±50 g" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=12;" edge="1" parent="1" source="d3" target="r1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" value="น้อยกว่า −50 g" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=1;exitY=0.5;fontSize=12;" edge="1" parent="1" source="d3" target="r3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="r2" target="p4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" edge="1" parent="1" source="r1" target="p4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="r3" target="p4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" value="เริ่มรอบใหม่" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;dashed=1;strokeColor=#9673a6;fontColor=#7030a0;exitX=0.5;exitY=1;entryX=0;entryY=0.75;fontSize=12;" edge="1" parent="1" source="p4" target="p1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="390" y="1300" />
+              <mxPoint x="30" y="1300" />
+              <mxPoint x="30" y="185" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,31 @@
+# (ไฟล์เก่า) ใช้ ../docker-compose.yml แทน — เปิด Redis + PostgreSQL + เว็บแอปพร้อมกัน ดู ../DOCKER.md
+# ห้ามเปิดพร้อมกับไฟล์ใหม่ (ชื่อ container ซ้ำกัน)
+# Redis + PostgreSQL สำหรับ Node-RED (ใช้กับ Docker Desktop)
+#   เปิด:  docker compose up -d
+#   ปิด:   docker compose down          (ข้อมูลยังอยู่ใน volume)
+#   ล้าง:  docker compose down -v       (ลบข้อมูลทั้งหมด)
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: scale-redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: scale-postgres
+    environment:
+      POSTGRES_USER: scale
+      POSTGRES_PASSWORD: scale
+      POSTGRES_DB: scale
+      TZ: Asia/Bangkok
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    restart: unless-stopped
+
+volumes:
+  pgdata:

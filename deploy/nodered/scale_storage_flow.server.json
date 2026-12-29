@@ -1,0 +1,252 @@
+[
+  {
+    "id": "scale_tab_01",
+    "type": "tab",
+    "label": "Scale → Redis → PostgreSQL",
+    "disabled": false,
+    "info": "รับข้อมูลเครื่องชั่งจาก MQTT elex/+ เก็บใน Redis แล้วครบ 5 นาที (แยกแต่ละ Tag) บันทึกลง PostgreSQL\nดู README.md ในโฟลเดอร์ node-red",
+    "env": [
+      {
+        "name": "REDIS_URL",
+        "value": "redis://redis:6379",
+        "type": "str"
+      },
+      {
+        "name": "PG_HOST",
+        "value": "119.59.99.155",
+        "type": "str"
+      },
+      {
+        "name": "PG_PORT",
+        "value": "8084",
+        "type": "str"
+      },
+      {
+        "name": "PG_USER",
+        "value": "postgres",
+        "type": "str"
+      },
+      {
+        "name": "PG_PASSWORD",
+        "value": "ใส่รหัสผ่าน-postgres",
+        "type": "str"
+      },
+      {
+        "name": "PG_DATABASE",
+        "value": "iot_scale",
+        "type": "str"
+      },
+      {
+        "name": "WINDOW_MS",
+        "value": "300000",
+        "type": "str"
+      }
+    ]
+  },
+  {
+    "id": "scale_comment_1",
+    "type": "comment",
+    "z": "scale_tab_01",
+    "name": "1) รับข้อมูลทุกเครื่อง -> เก็บใน Redis + เริ่มนับ 5 นาทีของเครื่องนั้น (serial_number)",
+    "info": "",
+    "x": 290,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "scale_mqtt_in",
+    "type": "mqtt in",
+    "z": "scale_tab_01",
+    "name": "elex/+ (ทุกเครื่องชั่ง)",
+    "topic": "elex/+",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "scale_broker_01",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 140,
+    "y": 100,
+    "wires": [
+      [
+        "scale_validate"
+      ]
+    ]
+  },
+  {
+    "id": "scale_validate",
+    "type": "function",
+    "z": "scale_tab_01",
+    "name": "ตรวจข้อความ",
+    "func": "// ตรวจข้อความจากเครื่องชั่ง  topic: elex/<serial_number>\n// {\"serial_number\":48213907,\"status\":\"progress\",\"start_weight\":1050.0,\"current_weight\":876.6,\"user_id\":\"6501234\"}\n// (เฟิร์มแวร์เก่าที่ยังส่ง \"Tag_ID\" แทน \"serial_number\" ก็รับได้)\nconst p = msg.payload;\nif (typeof p !== \"object\" || p === null) {\n    node.warn(`Not JSON on ${msg.topic}: ${String(msg.payload).slice(0, 80)}`);\n    return null;\n}\nconst sn = Number(p.serial_number ?? p.Tag_ID);\nif (!Number.isInteger(sn) || sn < 10000000 || sn > 99999999) {\n    node.warn(`Bad serial_number on ${msg.topic}: ${JSON.stringify(p)}`);\n    return null;\n}\nif (String(msg.topic).split(\"/\").pop() !== String(sn)) {\n    node.warn(`serial_number ${sn} does not match topic ${msg.topic}`);\n    return null;\n}\nif (p.status !== \"progress\" && p.status !== \"success\") {\n    node.warn(`Unknown status \"${p.status}\" from ${sn}`);\n    return null;\n}\nconst num = (v) => (typeof v === \"number\" && Number.isFinite(v) ? v : null);\nconst uid = p.user_id == null ? \"\" : String(p.user_id).trim();\nmsg.reading = {\n    serial_number: sn,\n    status: p.status,\n    user_id: /^[0-9]{1,10}$/.test(uid) ? uid : null,   // ตัวเลข 1-10 หลัก ไม่งั้นเป็นค่าว่าง\n    start_weight: num(p.start_weight),\n    current_weight: num(p.current_weight),\n    received_at: Date.now(),           // เวลาที่ Node-RED ได้รับ (ms)\n};\nreturn msg;\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 100,
+    "wires": [
+      [
+        "scale_cache"
+      ]
+    ]
+  },
+  {
+    "id": "scale_cache",
+    "type": "function",
+    "z": "scale_tab_01",
+    "name": "เก็บใน Redis + เริ่มนับ 5 นาที",
+    "func": "// เก็บข้อความลง Redis และเริ่มนับถอยหลังของเครื่องนี้ (ถ้ายังไม่ได้เริ่ม)\n//   scale:<serial>:buf       รายการข้อความที่รอบันทึก (list)\n//   scale:<serial>:deadline  เวลาที่ครบ 5 นาที (ms) ตั้งเฉพาะข้อความแรกของรอบ (NX)\n//   scale:<serial>:latest    ข้อความล่าสุด (ไว้ดูเร็วๆ หมดอายุเอง 15 นาที)\n//   scale:tags               รายชื่อ serial ที่มีข้อมูลค้างอยู่ (set)\nconst redis = context.get(\"redis\");\nconst r = msg.reading;\nconst windowMs = Number(env.get(\"WINDOW_MS\")) || 300000;\nconst k = `scale:${r.serial_number}`;\n\nredis.multi()\n    .rpush(`${k}:buf`, JSON.stringify(r))\n    .set(`${k}:deadline`, String(r.received_at + windowMs), \"NX\")\n    .set(`${k}:latest`, JSON.stringify(r), \"EX\", 900)\n    .sadd(\"scale:tags\", String(r.serial_number))\n    .get(`${k}:deadline`)\n    .exec()\n    .then((res) => {\n        const buffered = res[0][1];\n        const startedNow = res[1][1] === \"OK\";\n        const flushInS = Math.max(0, Math.round((Number(res[4][1]) - Date.now()) / 1000));\n        msg.payload = { serial_number: r.serial_number, status: r.status, user_id: r.user_id, buffered, window_started: startedNow, flush_in_s: flushInS };\n        node.status({ fill: \"green\", shape: \"dot\", text: `${r.serial_number}: ${buffered} cached, saves in ${flushInS}s` });\n        node.send(msg);\n        node.done();\n    })\n    .catch((err) => {\n        node.status({ fill: \"red\", shape: \"ring\", text: err.message });\n        node.error(\"Redis write failed: \" + err.message, msg);\n    });\nreturn null;\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "// เปิดการเชื่อมต่อ Redis ครั้งเดียวตอน Deploy\nconst url = env.get(\"REDIS_URL\") || \"redis://127.0.0.1:6379\";\nconst redis = new Redis(url, { maxRetriesPerRequest: 2 });\nredis.on(\"ready\", () => node.status({ fill: \"green\", shape: \"dot\", text: \"Redis connected\" }));\nredis.on(\"error\", (e) => node.status({ fill: \"red\", shape: \"ring\", text: \"Redis: \" + e.message }));\ncontext.set(\"redis\", redis);\n",
+    "finalize": "const redis = context.get(\"redis\");\nif (redis) redis.disconnect();   // disconnect (not quit): quit() fails and crashes Node-RED when Redis is down\n",
+    "libs": [
+      {
+        "var": "Redis",
+        "module": "ioredis"
+      }
+    ],
+    "x": 600,
+    "y": 100,
+    "wires": [
+      [
+        "scale_dbg_cache"
+      ]
+    ]
+  },
+  {
+    "id": "scale_dbg_cache",
+    "type": "debug",
+    "z": "scale_tab_01",
+    "name": "cached",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 840,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "scale_comment_2",
+    "type": "comment",
+    "z": "scale_tab_01",
+    "name": "2) ทุก 5 วินาที: เครื่องไหนครบ 5 นาที -> webcard + scale_data ใน PostgreSQL -> ลบจาก Redis",
+    "info": "",
+    "x": 310,
+    "y": 180,
+    "wires": []
+  },
+  {
+    "id": "scale_tick",
+    "type": "inject",
+    "z": "scale_tab_01",
+    "name": "ทุก 5 วินาที",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "5",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "3",
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 140,
+    "y": 240,
+    "wires": [
+      [
+        "scale_flush"
+      ]
+    ]
+  },
+  {
+    "id": "scale_flush",
+    "type": "function",
+    "z": "scale_tab_01",
+    "name": "ครบ 5 นาที -> PostgreSQL",
+    "func": "// ทำงานทุก 5 วินาที: เครื่องไหนครบ 5 นาทีแล้ว -> บันทึกลง PostgreSQL -> ลบออกจาก Redis\n// เครื่องที่ยังไม่ครบ รอต่อ (แต่ละเครื่องนับเวลาของตัวเอง)\n//   1) เพิ่มเครื่องลง webcard ถ้ายังไม่มี (ชื่อ = เลข serial ไปก่อน แก้ชื่อ/สถานที่ได้บนเว็บ)\n//   2) เพิ่มทุกข้อความลง scale_data  (ทำใน transaction เดียว พังกลางทางจะไม่บันทึกครึ่งๆ)\nconst redis = context.get(\"redis\");\nconst pool = context.get(\"pool\");\nif (context.get(\"busy\")) return null;          // รอบก่อนยังทำไม่เสร็จ\ncontext.set(\"busy\", true);\n\nconst fmt = (ms) => {\n    const s = Math.ceil(ms / 1000);\n    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, \"0\")}`;\n};\nconst dispensed = (r) =>\n    r.start_weight == null || r.current_weight == null ? null : Math.round((r.start_weight - r.current_weight) * 10) / 10;\n\nasync function saveRows(serial, rows) {\n    const values = [];\n    const params = [];\n    rows.forEach((r, i) => {\n        const b = i * 7;\n        values.push(`($${b + 1}, $${b + 2}, to_timestamp($${b + 3} / 1000.0), $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7})`);\n        params.push(serial, r.user_id ?? null, r.received_at, r.status, r.start_weight, r.current_weight, dispensed(r));\n    });\n    const client = await pool.connect();\n    try {\n        await client.query(\"BEGIN\");\n        await client.query(\n            \"INSERT INTO webcard (serial_number, name) VALUES ($1, $2) ON CONFLICT (serial_number) DO NOTHING\",\n            [serial, String(serial)]\n        );\n        await client.query(\n            \"INSERT INTO scale_data (serial_number, user_id, received_at, status, start_weight, current_weight, dispensed) VALUES \"\n            + values.join(\", \"),\n            params\n        );\n        await client.query(\"COMMIT\");\n    } catch (e) {\n        await client.query(\"ROLLBACK\").catch(() => {});\n        throw e;\n    } finally {\n        client.release();\n    }\n}\n\n(async () => {\n    const now = Date.now();\n    const waiting = [];\n    const serials = await redis.smembers(\"scale:tags\");\n    for (const sn of serials) {\n        const k = `scale:${sn}`;\n        const [deadlineStr, hasFlushing, hasBuf] = await Promise.all([\n            redis.get(`${k}:deadline`), redis.exists(`${k}:flushing`), redis.exists(`${k}:buf`),\n        ]);\n\n        if (!hasFlushing) {                                   // (ถ้ามี flushing ค้าง = รอบก่อนบันทึกไม่สำเร็จ ลองใหม่)\n            if (deadlineStr === null) {\n                if (!hasBuf) await redis.srem(\"scale:tags\", sn);\n                continue;\n            }\n            const deadline = Number(deadlineStr);\n            if (now < deadline) {                             // ยังไม่ครบ 5 นาที\n                waiting.push(`${sn} ${fmt(deadline - now)}`);\n                continue;\n            }\n            if (!hasBuf) { await redis.del(`${k}:deadline`); continue; }\n            // ครบแล้ว: ย้ายข้อมูลไปพักที่ :flushing และลบ deadline พร้อมกัน\n            // ข้อความใหม่ที่เข้ามาหลังจากนี้จะเริ่มนับ 5 นาทีรอบใหม่\n            await redis.multi().rename(`${k}:buf`, `${k}:flushing`).del(`${k}:deadline`).exec();\n        }\n\n        const rows = (await redis.lrange(`${k}:flushing`, 0, -1)).map((s) => JSON.parse(s));\n        if (rows.length) await saveRows(Number(sn), rows);   // ถ้าพัง จะไม่ลบ แล้วลองใหม่รอบหน้า\n        await redis.del(`${k}:flushing`);\n        node.send({ topic: \"saved\", payload: { serial_number: Number(sn), rows: rows.length, saved_at: new Date().toISOString() } });\n    }\n    node.status(waiting.length\n        ? { fill: \"blue\", shape: \"dot\", text: \"waiting: \" + waiting.join(\" | \") }\n        : { fill: \"grey\", shape: \"ring\", text: \"no open windows\" });\n})()\n    .catch((err) => {\n        node.status({ fill: \"red\", shape: \"ring\", text: err.message });\n        node.error(\"Flush failed: \" + err.message);\n    })\n    .finally(() => {\n        context.set(\"busy\", false);\n        node.done();\n    });\nreturn null;\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "// เปิด Redis + PostgreSQL ครั้งเดียวตอน Deploy แล้วสร้างตารางถ้ายังไม่มี (เหมือน node-red/schema.sql)\nconst redis = new Redis(env.get(\"REDIS_URL\") || \"redis://127.0.0.1:6379\", { maxRetriesPerRequest: 2 });\nredis.on(\"error\", (e) => node.status({ fill: \"red\", shape: \"ring\", text: \"Redis: \" + e.message }));\ncontext.set(\"redis\", redis);\n\nconst pool = new pg.Pool({\n    host: env.get(\"PG_HOST\") || \"127.0.0.1\",\n    port: Number(env.get(\"PG_PORT\")) || 5433,\n    user: env.get(\"PG_USER\") || \"scale\",\n    password: env.get(\"PG_PASSWORD\") || \"scale\",\n    database: env.get(\"PG_DATABASE\") || \"scale\",\n    max: 3,\n});\npool.on(\"error\", (e) => node.status({ fill: \"red\", shape: \"ring\", text: \"PostgreSQL: \" + e.message }));\ncontext.set(\"pool\", pool);\n\npool.query(`\n    CREATE TABLE IF NOT EXISTS webcard (\n        serial_number  BIGINT PRIMARY KEY,\n        name           TEXT   NOT NULL,\n        location       TEXT   NOT NULL DEFAULT ''\n    );\n    CREATE TABLE IF NOT EXISTS scale_data (\n        id              INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n        serial_number   BIGINT      NOT NULL REFERENCES webcard (serial_number),\n        user_id         TEXT,\n        received_at     TIMESTAMPTZ NOT NULL,\n        saved_at        TIMESTAMPTZ NOT NULL DEFAULT now(),\n        status          TEXT        NOT NULL CHECK (status IN ('progress', 'success')),\n        start_weight    REAL,\n        current_weight  REAL,\n        dispensed       REAL\n    );\n    CREATE INDEX IF NOT EXISTS scale_data_serial_time ON scale_data (serial_number, received_at);\n    CREATE INDEX IF NOT EXISTS scale_data_success_time ON scale_data (received_at) WHERE status = 'success';\n`).then(() => node.status({ fill: \"green\", shape: \"dot\", text: \"PostgreSQL ready\" }))\n  .catch((e) => node.status({ fill: \"red\", shape: \"ring\", text: \"PostgreSQL: \" + e.message }));\n",
+    "finalize": "const redis = context.get(\"redis\");\nif (redis) redis.disconnect();   // disconnect (not quit): quit() fails and crashes Node-RED when Redis is down\nconst pool = context.get(\"pool\");\nif (pool) pool.end().catch(() => {});\n",
+    "libs": [
+      {
+        "var": "Redis",
+        "module": "ioredis"
+      },
+      {
+        "var": "pg",
+        "module": "pg"
+      }
+    ],
+    "x": 380,
+    "y": 240,
+    "wires": [
+      [
+        "scale_dbg_saved"
+      ]
+    ]
+  },
+  {
+    "id": "scale_dbg_saved",
+    "type": "debug",
+    "z": "scale_tab_01",
+    "name": "saved to PostgreSQL",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 640,
+    "y": 240,
+    "wires": []
+  },
+  {
+    "id": "scale_broker_01",
+    "type": "mqtt-broker",
+    "name": "Elex broker",
+    "broker": "119.59.99.155",
+    "port": "8883",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "birthMsg": {},
+    "closeTopic": "",
+    "closeQos": "0",
+    "closePayload": "",
+    "closeMsg": {},
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": "",
+    "willMsg": {},
+    "userProps": "",
+    "sessionExpiry": "",
+    "credentials": {
+      "user": "elex",
+      "password": ""
+    }
+  }
+]
